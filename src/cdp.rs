@@ -192,11 +192,16 @@ pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
             {
                 return false;
             }
-            // Strictly attach only to Antigravity UI (`https://127.0.0.1:` or workbench/launchpad),
+            // Strictly attach only to Antigravity UI (`https://127.0.0.1:`, workbench/launchpad,
+            // or `http://127.0.0.1:` when the page title identifies Antigravity),
             // never to user localhost dev servers (`http://127.0.0.1:8787/`, etc.).
+            let is_http_loopback =
+                t.url.starts_with("http://127.0.0.1:") || t.url.starts_with("http://localhost:");
+            let is_agy_title = t.title == "Antigravity" || t.title.ends_with(" - Antigravity");
             t.url.starts_with("https://127.0.0.1:")
                 || t.url.contains("workbench")
                 || t.url.contains("launchpad")
+                || (is_http_loopback && is_agy_title)
         })
         .collect()
 }
@@ -409,11 +414,18 @@ mod tests {
                 url: "vscode-file://vscode-app/workbench.html".into(),
                 web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/5".into(),
             },
+            CdpTarget {
+                id: "6".into(),
+                target_type: "page".into(),
+                title: "Antigravity Custom Theme Installation - Outside of Project - Antigravity".into(),
+                url: "http://127.0.0.1:53879/c/001c30df-09e8-4b28-9bd4-75752a4f9cf6?project=outside-of-project".into(),
+                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/6".into(),
+            },
         ];
 
         let filtered = filter_antigravity_pages(targets);
         let ids: Vec<&str> = filtered.iter().map(|t| t.id.as_str()).collect();
-        assert_eq!(ids, vec!["1", "5"]);
+        assert_eq!(ids, vec!["1", "5", "6"]);
     }
 
     #[test]
