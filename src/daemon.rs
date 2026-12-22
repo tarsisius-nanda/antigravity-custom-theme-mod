@@ -269,18 +269,21 @@ fn run_session_loop(
         Ok(())
     };
 
-    // Enable Page (navigation + new-document script) + Page.setBypassCSP (local HTTP media).
+    // Enable Page (navigation + new-document script).
+    // Only bypass CSP when explicitly opted in via AGY_BYPASS_CSP=1.
     // Deliberately omit `Runtime.enable`: Runtime.addBinding + Runtime.bindingCalled + Runtime.evaluate
     // work without it, avoiding Electron V8 stack-trace & RemoteObject heap retention.
     if send_cdp(&mut ws, &mut next_id, "Page.enable", json!({})).is_err() {
         return;
     }
-    let _ = send_cdp(
-        &mut ws,
-        &mut next_id,
-        "Page.setBypassCSP",
-        json!({ "enabled": true }),
-    );
+    if env::var("AGY_BYPASS_CSP").ok().as_deref() == Some("1") {
+        let _ = send_cdp(
+            &mut ws,
+            &mut next_id,
+            "Page.setBypassCSP",
+            json!({ "enabled": true }),
+        );
+    }
     let _ = send_cdp(
         &mut ws,
         &mut next_id,

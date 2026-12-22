@@ -10,6 +10,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     STORAGE_ENABLED,
     STORAGE_WP_ENABLED,
     STORAGE_WP_MODE,
+    STORAGE_WP_VIDEO_SOUND,
+    STORAGE_WP_VIDEO_VOL,
     STORAGE_CUSTOM_WP,
     STORAGE_CUSTOM_VIDEO,
     STORAGE_TASK_VOICE_ENABLED,
@@ -71,6 +73,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       img.src = String(reader.result || '');
     };
     reader.readAsDataURL(file);
+  }
+
+  function safeBgUrl(u) {
+    const raw = String(u || '').trim();
+    if (!raw || /^\s*(?:javascript|vbscript):/i.test(raw)) return '';
+    return raw.replace(/['"\\()<> \r\n]/g, (ch) => encodeURIComponent(ch));
   }
 
   function openCustomThemeModal() {
@@ -170,6 +178,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <button id="agy-mode-image" type="button" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; border: none; background: ${st.wpMode === 'image' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'image' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'image' ? '600' : '400'};">Static Image</button>
                 <button id="agy-mode-video" type="button" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; border: none; border-left: 1px solid ${mainTheme.borderColor}; background: ${st.wpMode === 'video' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'video' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'video' ? '600' : '400'};">Live Video</button>
               </div>
+              <div style="display: inline-flex; align-items: center; gap: 8px;">
+                <label style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: #d4d4d8; cursor: pointer; white-space: nowrap;">
+                  <input id="agy-video-sound-toggle" type="checkbox" ${st.wpVideoSound ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                  Video Sound
+                </label>
+                <label id="agy-video-vol-wrap" style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #a1a1aa; opacity: ${st.wpVideoSound ? '1' : '0.45'}; transition: opacity 0.15s ease;">
+                  <input id="agy-video-vol-slider" type="range" min="0" max="100" value="${st.wpVideoVol}" style="width: 72px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
+                  <span id="agy-video-vol-val" style="min-width: 30px; text-align: right;">${st.wpVideoVol}%</span>
+                </label>
+              </div>
               <label style="padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
                 Upload Image / Video
                 <input id="agy-wp-upload" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" style="display: none;" />
@@ -266,7 +284,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
             <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
               <div style="display: flex; align-items: center; gap: 8px;">
-                <div id="agy-user-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.primary}; background: rgba(255,255,255,0.06) ${effUserAv ? `url('${effUserAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${effUserAv ? '' : 'U'}</div>
+                <div id="agy-user-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.primary}; background: rgba(255,255,255,0.06) ${safeBgUrl(effUserAv) ? `url('${safeBgUrl(effUserAv)}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${safeBgUrl(effUserAv) ? '' : 'U'}</div>
                 <label style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
                   User
                   <input id="agy-user-av-upload" type="file" accept="image/*" style="display: none;" />
@@ -274,7 +292,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <button id="agy-user-av-clear" type="button" style="padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #a1a1aa; font-size: 11.5px; cursor: pointer;">Off</button>
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
-                <div id="agy-agent-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.secondary || mainTheme.primary}; background: rgba(255,255,255,0.06) ${effAgentAv ? `url('${effAgentAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${effAgentAv ? '' : 'AI'}</div>
+                <div id="agy-agent-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.secondary || mainTheme.primary}; background: rgba(255,255,255,0.06) ${safeBgUrl(effAgentAv) ? `url('${safeBgUrl(effAgentAv)}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${safeBgUrl(effAgentAv) ? '' : 'AI'}</div>
                 <label style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
                   Agent
                   <input id="agy-agent-av-upload" type="file" accept="image/*" style="display: none;" />
@@ -465,6 +483,31 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           uploadStatus.textContent = hasVid ? '' : 'Select a live video preset or a saved video below';
         }
         renderPresetsSection();
+      });
+    }
+
+    const videoSoundToggle = container.querySelector('#agy-video-sound-toggle');
+    const videoVolWrap = container.querySelector('#agy-video-vol-wrap');
+    const videoVolSlider = container.querySelector('#agy-video-vol-slider');
+    const videoVolVal = container.querySelector('#agy-video-vol-val');
+    if (videoSoundToggle) {
+      videoSoundToggle.addEventListener('change', (e) => {
+        const enabled = e.target.checked;
+        if (videoVolWrap) videoVolWrap.style.opacity = enabled ? '1' : '0.45';
+        applyTheme({ wpVideoSound: enabled });
+      });
+    }
+    if (videoVolSlider) {
+      videoVolSlider.addEventListener('input', (e) => {
+        const v = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+        if (videoVolVal) videoVolVal.textContent = v + '%';
+        if (v > 0 && !getState().wpVideoSound) {
+          if (videoSoundToggle) videoSoundToggle.checked = true;
+          if (videoVolWrap) videoVolWrap.style.opacity = '1';
+          applyTheme({ wpVideoVol: v, wpVideoSound: true }, { debounceSave: true });
+        } else {
+          applyTheme({ wpVideoVol: v }, { debounceSave: true });
+        }
       });
     }
 
@@ -799,7 +842,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeEnabled', 'themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting'];
+          const keys = ['themeEnabled', 'themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'wpVideoSound', 'wpVideoVol', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -817,6 +860,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       localStorage.removeItem(STORAGE_CUSTOM_WP);
       localStorage.removeItem(STORAGE_CUSTOM_VIDEO);
       localStorage.removeItem(STORAGE_WP_MODE);
+      localStorage.removeItem(STORAGE_WP_VIDEO_SOUND);
+      localStorage.removeItem(STORAGE_WP_VIDEO_VOL);
       localStorage.removeItem(STORAGE_USER_AVATAR);
       localStorage.removeItem(STORAGE_AGENT_AVATAR);
       localStorage.removeItem(STORAGE_GLASS_BLUR);
@@ -843,6 +888,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         dimming: 69,
         wpEnabled: true,
         wpMode: defMode,
+        wpVideoSound: false,
+        wpVideoVol: 35,
         customWp: '',
         customVideo: '',
         taskVoiceEnabled: true,
@@ -858,6 +905,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         tawaGreeting: true
       });
       syncModeButtons(defMode);
+      if (videoSoundToggle) videoSoundToggle.checked = false;
+      if (videoVolSlider) videoVolSlider.value = 35;
+      if (videoVolVal) videoVolVal.textContent = '35%';
+      if (videoVolWrap) videoVolWrap.style.opacity = '0.45';
       if (bootToggle) bootToggle.checked = true;
       if (sketchToggle) sketchToggle.checked = true;
       if (greetingToggle) greetingToggle.checked = true;

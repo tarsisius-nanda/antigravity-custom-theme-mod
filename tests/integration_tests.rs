@@ -295,16 +295,44 @@ fn media_server_full_http_contract() {
     assert!(hdr_eng.contains("application/javascript"));
     assert!(body_eng.starts_with(b"window.__AGY_LAZY_STUDIO__"));
 
-    // 7. OPTIONS /upload -> 204 with CORS
+    // 7. OPTIONS /upload -> 204 with loopback-only CORS
     let (st_opt, hdr_opt, _) = http_raw(
         port,
         format!(
-            "OPTIONS /upload HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+            "OPTIONS /upload HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:53265\r\nConnection: close\r\n\r\n"
         )
         .as_bytes(),
     );
     assert_eq!(st_opt, 204);
-    assert!(hdr_opt.contains("Access-Control-Allow-Origin: *"));
+    assert!(hdr_opt.contains("Access-Control-Allow-Origin: http://127.0.0.1:53265"));
+
+    let (st_opt_evil, hdr_opt_evil, _) = http_raw(
+        port,
+        format!(
+            "OPTIONS /upload HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://evil.example\r\nConnection: close\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_opt_evil, 204);
+    assert!(!hdr_opt_evil.contains("Access-Control-Allow-Origin:"));
+
+    let (st_svg, _, _) = http_raw(
+        port,
+        format!(
+            "POST /upload?name=evil.svg HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: 6\r\nConnection: close\r\n\r\n<svg/>"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_svg, 400);
+
+    let (st_evil_post, _, _) = http_raw(
+        port,
+        format!(
+            "POST /upload?name=a.png HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://evil.example\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_evil_post, 403);
 
     // 8. POST /upload (Content-Length) + duplicate check
     let vid_payload = b"INTEGRATION_VIDEO_PAYLOAD_ABCDEF";
@@ -466,10 +494,24 @@ fn cdp_filter_and_loopback_evaluate_roundtrip() {
             url: "https://127.0.0.1:53265/sw.js".into(),
             web_socket_debugger_url: "ws://127.0.0.1:9999/devtools/page/9".into(),
         },
+        CdpTarget {
+            id: "agy-http-v2".into(),
+            target_type: "page".into(),
+            title: "Demo - Antigravity".into(),
+            url: "http://127.0.0.1:53265/c/demo".into(),
+            web_socket_debugger_url: "ws://127.0.0.1:9999/devtools/page/10".into(),
+        },
+        CdpTarget {
+            id: "evil-lp".into(),
+            target_type: "page".into(),
+            title: "Launchpad".into(),
+            url: "https://evil.example/launchpad".into(),
+            web_socket_debugger_url: "ws://127.0.0.1:9999/devtools/page/11".into(),
+        },
     ];
     let filtered = filter_antigravity_pages(targets);
     let ids: Vec<&str> = filtered.iter().map(|t| t.id.as_str()).collect();
-    assert_eq!(ids, vec!["agy-https", "agy-wb", "agy-lp"]);
+    assert_eq!(ids, vec!["agy-https", "agy-wb", "agy-lp", "agy-http-v2"]);
 
     // Loopback mock CDP /json + WS Runtime.evaluate
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback mock CDP");

@@ -179,6 +179,25 @@ pub fn decode_chunked(mut data: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+fn is_loopback_origin(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    let rest = if let Some(r) = lower.strip_prefix("http://") {
+        r
+    } else if let Some(r) = lower.strip_prefix("https://") {
+        r
+    } else {
+        return false;
+    };
+    for host in ["127.0.0.1", "localhost"] {
+        if let Some(after) = rest.strip_prefix(host) {
+            if after.is_empty() || after.starts_with(':') || after.starts_with('/') {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
     targets
         .into_iter()
@@ -192,11 +211,21 @@ pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
             {
                 return false;
             }
-            // Strictly attach only to Antigravity UI (`https://127.0.0.1:` or workbench/launchpad),
-            // never to user localhost dev servers (`http://127.0.0.1:8787/`, etc.).
-            t.url.starts_with("https://127.0.0.1:")
-                || t.url.contains("workbench")
-                || t.url.contains("launchpad")
+            // Attach to Antigravity UI (`https://127.0.0.1:*`, loopback HTTP pages titled Antigravity,
+            // or local workbench/launchpad pages). Never attach to external sites or user dev servers.
+            if t.url.starts_with("https://127.0.0.1:") {
+                return true;
+            }
+            let loopback = is_loopback_origin(&t.url);
+            let is_antigravity_title =
+                t.title == "Antigravity" || t.title.ends_with(" - Antigravity");
+            if loopback && is_antigravity_title {
+                return true;
+            }
+            let is_local_scheme = loopback
+                || t.url.starts_with("vscode-file://")
+                || t.url.starts_with("file://");
+            is_local_scheme && (t.url.contains("workbench") || t.url.contains("launchpad"))
         })
         .collect()
 }
@@ -409,11 +438,32 @@ mod tests {
                 url: "vscode-file://vscode-app/workbench.html".into(),
                 web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/5".into(),
             },
+            CdpTarget {
+                id: "6".into(),
+                target_type: "page".into(),
+                title: "Project - Antigravity".into(),
+                url: "http://127.0.0.1:53265/c/abc".into(),
+                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/6".into(),
+            },
+            CdpTarget {
+                id: "7".into(),
+                target_type: "page".into(),
+                title: "Launchpad".into(),
+                url: "https://evil.example/launchpad".into(),
+                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/7".into(),
+            },
+            CdpTarget {
+                id: "8".into(),
+                target_type: "page".into(),
+                title: "Launchpad".into(),
+                url: "https://localhost.evil.com/launchpad".into(),
+                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/8".into(),
+            },
         ];
 
         let filtered = filter_antigravity_pages(targets);
         let ids: Vec<&str> = filtered.iter().map(|t| t.id.as_str()).collect();
-        assert_eq!(ids, vec!["1", "5"]);
+        assert_eq!(ids, vec!["1", "5", "6"]);
     }
 
     #[test]
