@@ -398,7 +398,9 @@
   }
 
   function sanitizeCssUrl(u) {
-    return String(u || '').replace(/["\\()\r\n]/g, (ch) => encodeURIComponent(ch));
+    const raw = String(u || '').trim();
+    if (!raw || /^\s*(?:javascript|vbscript):/i.test(raw)) return '';
+    return raw.replace(/["'<>\\()\r\n]/g, (ch) => encodeURIComponent(ch));
   }
 
   const MAX_BLOB_CACHE = 16;
@@ -1120,10 +1122,11 @@
       : '';
 
     let bgLayers = '';
-    if (wpUrl) {
+    const safeWpUrl = sanitizeCssUrl(wpUrl);
+    if (safeWpUrl) {
       bgLayers = mainTheme.clearBackdrop
-        ? `linear-gradient(180deg, rgba(${overlayRgb}, ${overlayAlpha}) 0%, rgba(${overlayRgb}, ${overlayAlpha}) 100%), url("${wpUrl}")`
-        : `radial-gradient(circle at 75% 40%, ${mainTheme.glow} 0%, transparent 65%)${secondaryGlowStop}, linear-gradient(180deg, rgba(${overlayRgb}, ${overlayAlpha * 0.85}) 0%, rgba(${overlayRgb}, ${overlayAlpha}) 100%), url("${wpUrl}")`;
+        ? `linear-gradient(180deg, rgba(${overlayRgb}, ${overlayAlpha}) 0%, rgba(${overlayRgb}, ${overlayAlpha}) 100%), url("${safeWpUrl}")`
+        : `radial-gradient(circle at 75% 40%, ${mainTheme.glow} 0%, transparent 65%)${secondaryGlowStop}, linear-gradient(180deg, rgba(${overlayRgb}, ${overlayAlpha * 0.85}) 0%, rgba(${overlayRgb}, ${overlayAlpha}) 100%), url("${safeWpUrl}")`;
     } else {
       bgLayers = mainTheme.pureBg || `radial-gradient(circle at 75% 30%, ${mainTheme.glow} 0%, transparent 60%), linear-gradient(160deg, rgba(${overlayRgb}, 0.96) 0%, #070910 100%)`;
     }
@@ -1342,7 +1345,7 @@
     const avRadius = Math.min(50, Math.max(0, Number.isFinite(Number(st.avatarRadius)) ? Number(st.avatarRadius) : 50));
 
     const avatarCss = `
-      ${effectiveUserAvatar ? `
+      ${sanitizeCssUrl(effectiveUserAvatar) ? `
       .agy-shell [data-testid="user-message"] {
         position: relative !important;
         padding-right: ${avSize + 10}px !important;
@@ -1355,7 +1358,7 @@
         width: ${avSize}px;
         height: ${avSize}px;
         border-radius: ${avRadius}%;
-        background-image: url("${effectiveUserAvatar}");
+        background-image: url("${sanitizeCssUrl(effectiveUserAvatar)}");
         background-size: cover;
         background-position: center;
         border: 1.5px solid ${mainTheme.primary};
@@ -1363,7 +1366,7 @@
         pointer-events: none;
       }
       ` : ''}
-      ${effectiveAgentAvatar ? `
+      ${sanitizeCssUrl(effectiveAgentAvatar) ? `
       .agy-shell [data-testid="agent-response"] {
         position: relative !important;
         padding-left: ${avAgentSize + 22}px !important;
@@ -1377,7 +1380,7 @@
         width: ${avAgentSize}px;
         height: ${avAgentSize}px;
         border-radius: ${avRadius}%;
-        background-image: url("${effectiveAgentAvatar}");
+        background-image: url("${sanitizeCssUrl(effectiveAgentAvatar)}");
         background-size: cover;
         background-position: center;
         border: 1.5px solid ${mainTheme.secondary || mainTheme.primary};
@@ -2029,7 +2032,7 @@
   function openCustomThemeModal() {
     loadLazyModule('studio')
       .then((fn) => { if (typeof fn === 'function') fn(window.__AGY_INTERNAL__); })
-      .catch(() => {});
+      .catch((err) => { console.error('[agy-theme] Failed to open Custom Theme Studio:', err); });
   }
 
   function injectMainSidebarButton() {
@@ -2064,6 +2067,13 @@
       : (navRoot && navRoot.lastElementChild);
     if (!row || !row.parentNode) return;
 
+    let insertAnchor = row;
+    if (navRoot && navRoot.contains(insertAnchor)) {
+      while (insertAnchor.parentElement && insertAnchor.parentElement !== navRoot) {
+        insertAnchor = insertAnchor.parentElement;
+      }
+    }
+
     const btn = document.createElement('button');
     btn.id = 'agy-custom-theme-sidebar-btn';
     btn.type = 'button';
@@ -2075,7 +2085,7 @@
       <span id="agy-sidebar-power-pill" role="switch" aria-checked="true" title="Toggle Custom Theme ON/OFF" style="font-size:10px; font-weight:700; letter-spacing:0.05em; padding:1.5px 7px; border-radius:9999px; cursor:pointer; flex-shrink:0; transition:all 0.15s ease;">ON</span>
     `;
 
-    row.parentNode.insertBefore(btn, row.nextSibling);
+    insertAnchor.parentNode.insertBefore(btn, insertAnchor.nextSibling);
 
     const pill = btn.querySelector('#agy-sidebar-power-pill');
     if (pill) {
